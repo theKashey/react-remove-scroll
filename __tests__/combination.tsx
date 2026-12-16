@@ -39,3 +39,67 @@ describe('Endpoint UI', () => {
     expect(document.body.className).toBe('');
   });
 });
+
+describe('selection and scroll locking', () => {
+  const dispatchTouchMove = (target: HTMLElement, distance: number) => {
+    const touch = { clientX: 0, clientY: distance };
+    const event = new Event('touchmove', { bubbles: true, cancelable: true });
+    Object.defineProperties(event, {
+      touches: { value: [touch] },
+      changedTouches: { value: [touch] },
+    });
+    target.dispatchEvent(event);
+
+    return event.defaultPrevented;
+  };
+
+  it('keeps the lock for a collapsed selection outside an editable control', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const wrapper = mount(
+      <RemoveScroll removeScrollBar={false}>
+        <span>Dialog text</span>
+        <input type="text" />
+        <input type="checkbox" />
+      </RemoveScroll>,
+      { attachTo: container }
+    );
+    const selection = window.getSelection()!;
+
+    try {
+      await tick();
+      const text = wrapper.find('span').getDOMNode() as HTMLElement;
+      const input = wrapper.find('input[type="text"]').getDOMNode() as HTMLInputElement;
+      const checkbox = wrapper.find('input[type="checkbox"]').getDOMNode() as HTMLInputElement;
+      selection.collapse(document.body, 0);
+
+      const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 10 });
+      text.dispatchEvent(wheel);
+      const lockedWheel = wheel.defaultPrevented;
+      const lockedTouch = dispatchTouchMove(text, 10);
+
+      selection.selectAllChildren(text);
+      const selectedTextTouch = dispatchTouchMove(text, 15);
+
+      input.focus();
+      selection.collapse(document.body, 0);
+      const editingCaretTouch = dispatchTouchMove(input, 10);
+
+      checkbox.focus();
+      selection.collapse(document.body, 0);
+      const checkboxTouch = dispatchTouchMove(checkbox, 10);
+
+      expect({ lockedWheel, lockedTouch, selectedTextTouch, editingCaretTouch, checkboxTouch }).toEqual({
+        lockedWheel: true,
+        lockedTouch: true,
+        selectedTextTouch: false,
+        editingCaretTouch: false,
+        checkboxTouch: true,
+      });
+    } finally {
+      selection.removeAllRanges();
+      wrapper.unmount();
+      container.remove();
+    }
+  });
+});

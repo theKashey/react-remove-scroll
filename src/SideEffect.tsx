@@ -75,8 +75,11 @@ export function RemoveScrollSideCar(props: IRemoveScrollEffectProps) {
 
     // allow drag selection (iOS); check if selection's anchorNode is the same as target or contains target
     const selection = window.getSelection();
+    const isTextInput =
+      target.tagName === 'INPUT' &&
+      /^(email|number|password|search|tel|text|url)$/.test((target as HTMLInputElement).type);
     const isFocusedTextControl =
-      target === target.ownerDocument.activeElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
+      target === target.ownerDocument.activeElement && (isTextInput || target.tagName === 'TEXTAREA');
     const canMoveCaret = 'touches' in event && (target.isContentEditable || isFocusedTextControl);
 
     if (selection && (!selection.isCollapsed || canMoveCaret) && selection.anchorNode?.contains(target)) {
